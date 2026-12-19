@@ -1,5 +1,7 @@
 # ts-PS1 · PlayStation
 
+**[Download ts-PS1.html](https://github.com/ZeroGlitchX/ts-PS1/releases/latest/download/ts-PS1.html)** · [v1.0.0 release](https://github.com/ZeroGlitchX/ts-PS1/releases/tag/v1.0.0)
+
 Run original PlayStation games offline in a single HTML file. ts-PS1 emulates the North American SCPH-5501 in strict TypeScript with a software renderer, two controller ports, memory cards and save states.
 
 Bring your own games and BIOS. Commercial compatibility is experimental. See [tested scenes and performance](docs/RELEASE.md) and the [hardware guide](docs/TECHNICAL.md).
