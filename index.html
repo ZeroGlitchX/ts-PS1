@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e7e8eb">
+    <title>ts-PS1 · PlayStation</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 7h5l-6 18h-5z' fill='%233457bc'/%3E%3Cpath d='M13 7h5l-6 18h-5z' fill='%23ee4446'/%3E%3Cpath d='M20 7h5l-6 18h-5z' fill='%23eaa629'/%3E%3Cpath d='M27 7h5l-6 18h-5z' fill='%23009879'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="dist/app.js"></script>
+</head>
+<body>
+    <main class="station">
+        <div class="case">
+            <section class="handheld" aria-label="PlayStation console">
+                <div class="housing" aria-hidden="true">
+                    <span class="power">Power</span>
+                    <div class="vents"></div>
+                    <span class="bits">32-BIT</span>
+                </div>
+                <div class="bezel">
+                    <div class="screen" data-display="pixel">
+                        <canvas width="320" height="240" role="img" aria-label="A red coupe racing toward the city at sunset"></canvas>
+                        <span id="playback-rate" hidden></span>
+                        <button id="open-screen" aria-label="Choose a PlayStation disc image">
+                            <span id="prompt">Insert disc</span>
+                            <span id="hint">Click to browse or drop a folder</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="deck" role="group" aria-label="Player 1 controls">
+                    <div class="brand" aria-hidden="true"><i></i><strong>ts-PS1</strong></div>
+                    <button class="shoulder" data-pad="l2" aria-label="L2">L2</button>
+                    <button class="shoulder" data-pad="l1" aria-label="L1">L1</button>
+                    <button class="shoulder" data-pad="r1" aria-label="R1">R1</button>
+                    <button class="shoulder" data-pad="r2" aria-label="R2">R2</button>
+                    <div class="dpad" role="group" aria-label="Directional pad">
+                        <div class="cross"></div><span class="pivot"></span>
+                        <button data-pad="up" aria-label="Up"></button>
+                        <button data-pad="right" aria-label="Right"></button>
+                        <button data-pad="down" aria-label="Down"></button>
+                        <button data-pad="left" aria-label="Left"></button>
+                    </div>
+                    <div class="switches">
+                        <button data-pad="select">Select</button>
+                        <button data-pad="start">Start</button>
+                    </div>
+                    <div class="actions" role="group" aria-label="Action buttons">
+                        <button data-pad="triangle" aria-label="Triangle"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2Z"/></svg></span></button>
+                        <button data-pad="circle" aria-label="Circle"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3"/></svg></span></button>
+                        <button data-pad="cross" aria-label="Cross"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20"/></svg></span></button>
+                        <button data-pad="square" aria-label="Square"><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg></span></button>
+                    </div>
+                    <button class="stick" id="left-stick" data-pad="l3" aria-label="Left stick, tap for L3" title="Drag to move or tap for L3" disabled>
+                        <span></span>
+                    </button>
+                    <button id="analog" aria-label="Analog mode" aria-pressed="false" aria-keyshortcuts="M">
+                        <span>Analog</span><i aria-hidden="true"></i>
+                    </button>
+                    <button class="stick" id="right-stick" data-pad="r3" aria-label="Right stick, tap for R3" title="Drag to move or tap for R3" disabled>
+                        <span></span>
+                    </button>
+                    <div class="speaker" aria-hidden="true"></div>
+                </div>
+            </section>
+        </div>
+
+        <section class="panel" aria-label="Emulator controls">
+            <header>
+                <div class="eyebrow"><i aria-hidden="true"></i>Sony PlayStation</div>
+                <h1>ts-<em>PS1</em></h1>
+            </header>
+            <button id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
+                <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+                <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+            </button>
+            <div id="disc-info" aria-live="polite">
+                <svg class="disc" viewBox="0 0 42 42" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="silver" x2=".7" y2="1">
+                            <stop stop-color="#eafcff"/><stop offset=".4" stop-color="#a0a8c1"/>
+                            <stop offset=".66" stop-color="#fefaff"/><stop offset="1" stop-color="#a8b4ce"/>
+                        </linearGradient>
+                    </defs>
+                    <circle cx="21" cy="21" r="19" fill="url(#silver)" stroke="#485067" stroke-width="1.6"/>
+                    <path fill="#86eef9" d="M21 21 3 16l2-4zm0 0 18 5-2 4z"/>
+                    <path fill="#fff6a3" d="M21 21 5 12l3-4zm0 0 16 9-3 4z"/>
+                    <path fill="#ffb6cc" d="M21 21 8 8l4-3zm0 0 13 13-4 3z"/>
+                    <circle cx="21" cy="21" r="7" stroke="#858ba2" fill="#ced5e6"/>
+                    <circle cx="21" cy="21" r="3.4" fill="var(--field)" stroke="#45495b"/>
+                </svg>
+                <div class="disc-text">
+                    <strong id="info-title">No disc inserted</strong>
+                    <span id="metadata" role="status">Drop .cue + .bin or .iso</span>
+                </div>
+                <span id="info-status">Idle</span>
+                <button id="eject" title="Eject disc" aria-label="Eject disc" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14l8-10 8 10zM4 19h16"/></svg>
+                </button>
+            </div>
+            <div class="transport">
+                <input type="file" id="disc-file" accept=".iso,.bin,.cue" multiple hidden>
+                <button id="load-disc">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h5l2.5 3H19a1 1 0 0 1 1 1v2M3 19l3-9h16l-3 9z"/></svg>
+                    <span id="disc-action">Load disc</span>
+                </button>
+                <button id="pause-btn" disabled>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+                    <span>Pause</span>
+                </button>
+                <button id="boot-btn" aria-haspopup="dialog" aria-controls="boot-dialog">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+                    <span>Boot</span>
+                </button>
+            </div>
+            <p id="advisory" role="status" hidden></p>
+            <p id="error" role="alert" hidden></p>
+
+            <div class="settings">
+                <div class="row volume">
+                    <button id="mute" aria-label="Mute audio" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="sound" d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/><path class="silent" d="M16 9l6 6m0-6-6 6"/></svg>
+                    </button>
+                    <label for="volume">Volume</label>
+                    <input type="range" id="volume" min="0" max="100" value="50">
+                    <output id="volume-level" for="volume">50%</output>
+                    <button id="sound-test" type="button" aria-label="Test sound" title="Test sound">Test</button>
+                </div>
+                <div class="row">
+                    <h2 id="display-label">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></svg>
+                        Display
+                    </h2>
+                    <div class="display-options">
+                        <div class="display" role="group" aria-labelledby="display-label">
+                            <button data-mode="pixel" aria-pressed="true"><i></i>Pixel</button>
+                            <button data-mode="smooth" aria-pressed="false"><i></i>Smooth</button>
+                            <button data-mode="crt" aria-pressed="false"><i></i>CRT</button>
+                        </div>
+                        <button id="show-rate" aria-pressed="false" aria-label="Show FPS and emulation speed"
+                            title="Show display updates per second and emulation speed">FPS</button>
+                    </div>
+                </div>
+                <div class="row state">
+                    <label for="card-slot">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 10h8M10 17l2-2 2 2"/></svg>
+                        Card
+                    </label>
+                    <select id="card-slot" disabled><option>Port 1</option><option>Port 2</option></select>
+                    <input id="card-file" type="file" accept=".mcr" hidden>
+                    <button id="import-card" disabled>Import</button>
+                    <button id="export-card" disabled>Export</button>
+                </div>
+                <div class="row state" title="Save states are available during continuous play">
+                    <label for="save-slot">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v13H3V3zM8 3v6h8V3M7 21v-8h10v8"/></svg>
+                        State
+                    </label>
+                    <select id="save-slot" disabled><option>Quick</option></select>
+                    <button id="save-state" disabled>Save</button>
+                    <button id="load-state" disabled>Load</button>
+                </div>
+                <p id="progress-note" role="status" hidden></p>
+                <p id="progress-warning" role="alert" hidden></p>
+                <p id="storage-warning" role="alert" hidden>Preferences cannot be saved in this browser.</p>
+                <div class="row">
+                    <h2>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h8q4 0 5 5l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-5 5-5zM6 11h4M8 9v4M15 12h.3M18 10h.3"/></svg>
+                        Gamepad
+                    </h2>
+                    <span id="gamepad" role="status">Not connected</span>
+                    <button id="pad-setup" aria-haspopup="dialog" aria-controls="pad-dialog">Set up</button>
+                </div>
+            </div>
+
+            <div class="keyboard">
+                <div class="row">
+                    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.2M8.4 9h.2M12 9h.2M15.5 9h.2M19 9h.2M5 12h.2M8.4 12h.2M12 12h.2M15.5 12h.2M19 12h.2M8 15h8"/></svg>Keyboard</h2>
+                    <button id="controls" aria-haspopup="dialog">Controls <span aria-hidden="true">›</span></button>
+                </div>
+                <dl>
+                    <div><dt>D-pad</dt><dd><kbd data-key="left">←</kbd><kbd data-key="up">↑</kbd><kbd data-key="down">↓</kbd><kbd data-key="right">→</kbd></dd></div>
+                    <div><dt>Start</dt><dd><kbd data-key="start">Enter</kbd></dd></div>
+                    <div><dt aria-label="Cross and Circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 4 16 16M20 4 4 20"/></svg> / <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.3"/></svg></dt><dd><kbd data-key="cross">Z</kbd><kbd data-key="circle">X</kbd></dd></div>
+                    <div><dt>Select</dt><dd><kbd data-key="select">Shift</kbd></dd></div>
+                    <div><dt aria-label="Square and Triangle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/></svg> / <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2Z"/></svg></dt><dd><kbd data-key="square">A</kbd><kbd data-key="triangle">S</kbd></dd></div>
+                    <div><dt>L1 / R1</dt><dd><kbd data-key="l1">Q</kbd><kbd data-key="r1">W</kbd></dd></div>
+                    <div><dt>L2 / R2</dt><dd><kbd data-key="l2">1</kbd><kbd data-key="r2">2</kbd></dd></div>
+                    <div><dt>L3 / R3</dt><dd><kbd data-key="l3">C</kbd><kbd data-key="r3">V</kbd></dd></div>
+                </dl>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="card-dialog" aria-labelledby="card-title">
+        <div class="eyebrow"><i aria-hidden="true"></i>Memory card</div>
+        <h2 id="card-title">Replace card?</h2>
+        <p id="card-details"></p>
+        <p>This replaces saves for <strong>every game</strong> on this card. The other port stays unchanged. States that need the old card will no longer load.</p>
+        <p><button id="previous-card" hidden>Download previous backup</button></p>
+        <form method="dialog" class="pad-footer">
+            <button value="cancel" autofocus>Cancel</button>
+            <button id="backup-card" type="button">Back up current</button>
+            <button id="confirm-card" class="primary" value="replace">Replace card</button>
+        </form>
+    </dialog>
+    <dialog id="boot-dialog" aria-labelledby="boot-title">
+        <div class="eyebrow"><i aria-hidden="true"></i>ts-PS1</div>
+        <h2 id="boot-title">Start console</h2>
+        <p>Turn off continuous play for a short startup check.</p>
+        <div class="boot-settings">
+            <label><input id="continuous" type="checkbox" checked> Run continuously</label>
+            <label><input id="vibrate" type="checkbox"> Controller vibration</label>
+        </div>
+        <section class="bios-panel" aria-labelledby="bios-title">
+            <div class="bios-heading pad-footer">
+                <label id="bios-title" for="bios-list">Default BIOS</label>
+                <button id="bios-import" disabled>Import BIOS</button>
+            </div>
+            <input id="bios-files" type="file" accept=".bin,.rom,.bios" multiple hidden>
+            <input id="bios-file" type="file" accept=".bin,.rom,.bios" hidden>
+            <select id="bios-list" aria-describedby="bios-note" hidden></select>
+            <div id="bios-actions" class="pad-footer" hidden>
+                <button id="bios-once">Use once…</button>
+                <button id="bios-replace">Replace</button>
+                <button id="bios-remove">Remove</button>
+            </div>
+            <p id="bios-note" role="status"></p>
+            <div id="bios-confirm" class="pad-footer" hidden>
+                <button id="bios-keep">Keep</button>
+                <button id="bios-delete">Confirm removal</button>
+            </div>
+            <div class="pad-footer">
+                <button id="boot-bios" class="primary" disabled>Choose BIOS and reset</button>
+            </div>
+        </section>
+        <div class="boot-options pad-footer">
+            <button id="boot-direct">Start disc directly</button>
+            <span id="boot-disc-name">Load a disc first.</span>
+            <button id="boot-exe">Choose PS-X EXE</button>
+            <input id="exe-file" type="file" accept=".exe,.psx" hidden>
+            <span>Run a standalone PlayStation executable.</span>
+        </div>
+        <p>Direct and EXE boot skip the BIOS. Some games need it.</p>
+        <form method="dialog" class="pad-footer"><button>Cancel</button></form>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+        <div class="eyebrow"><i aria-hidden="true"></i>ts-PS1</div>
+        <h2 id="help-title">Controls</h2>
+        <p>Drop one extracted disc folder onto the page. Keep the CUE and all its BIN tracks together in that folder. You can also select them together with Load disc.</p>
+        <p>Boot starts continuous play by default. Pause freezes play and Stop returns to standby.</p>
+        <p>Import BIOS saves local copies in this browser. Selecting one makes it the default. Use once lets you boot another file without saving it.</p>
+        <p>At a game’s disc prompt, choose Change disc or drop the next disc. Eject opens the lid while the game keeps running. Use Insert disc to close it.</p>
+        <p>Turn on FPS under Display to see screen updates per second and emulation speed. A game can repeat a picture across updates. At 100%, one console second takes one real second.</p>
+        <p>Export a whole card as a .mcr file. Import replaces every game on the selected card. Neon Relay saves on Port 1 with Select and loads with Start.</p>
+        <p>Quick lasts until reload. Slots 1–9 stay in this browser for the same program, disc and firmware. Save and Load pause play. Both cards must still match.</p>
+        <p>Choose a single .iso or .bin, or select a .cue and its .bin files together. Extract archives first. Files stay on this device.</p>
+        <p>Use the arrow keys or slide your thumb around the D-pad. Hold several buttons at once to try a combination.</p>
+        <p>Press <strong>Analog</strong> or <strong>M</strong> for Player 1. When the red light is on, drag either stick or tap it for L3 or R3. Use <strong>T F G H</strong> for the left stick and <strong>I J K L</strong> for the right.</p>
+        <dl id="key-guide"></dl>
+        <p>Connect up to two gamepads and press a button on each. Choose <strong>Set up</strong> to select a controller type and mode for each port. Choose <strong>Sticks</strong> to calibrate a DualShock. It starts in digital mode on reload.</p>
+        <form method="dialog" class="pad-footer"><button class="primary">Done</button></form>
+    </dialog>
+    <dialog id="pad-dialog" aria-labelledby="pad-heading">
+        <div class="eyebrow"><i aria-hidden="true"></i>ts-PS1</div>
+        <h2 id="pad-heading">Gamepad setup</h2>
+        <div id="pad-options">
+            <div class="port-choice">
+                <label for="pad-player">Port
+                    <select id="pad-player"><option value="0">Player 1</option><option value="1">Player 2</option></select>
+                </label>
+                <label for="pad-mode">PS1 controller
+                    <select id="pad-mode">
+                        <option value="dualshock">DualShock · Digital</option>
+                        <option value="analog">DualShock · Analog</option>
+                        <option value="digital">Original digital pad</option>
+                    </select>
+                </label>
+            </div>
+            <label for="pad-select">Gamepad</label>
+            <select id="pad-select"></select>
+            <div id="pad-tabs" role="group" aria-label="Controller settings" hidden>
+                <button id="button-tab" aria-pressed="true">Buttons</button>
+                <button id="stick-tab" aria-pressed="false">Sticks</button>
+            </div>
+            <div id="face-layout" class="row">
+                <label for="pad-layout">Face buttons</label>
+                <select id="pad-layout">
+                    <option value="position">PS1 positions</option>
+                    <option value="swapped">Swap Cross / Circle</option>
+                    <option value="custom" disabled>Custom</option>
+                </select>
+            </div>
+        </div>
+        <div class="pad-monitor">
+            <strong id="pad-name">No controller detected</strong>
+            <span id="pad-signal"></span>
+        </div>
+        <div id="stick-editor" hidden>
+            <div class="stick-field" role="group" aria-label="Left stick">
+                <div class="stick-readout">
+                    <i aria-hidden="true"></i>
+                    <div><strong>Left stick</strong><span class="axis-value">128 / 128</span></div>
+                </div>
+                <div class="axis-row">
+                    <label>X<select class="axis-picker" aria-label="Left stick X axis"></select></label>
+                    <label><input type="checkbox" class="invert" aria-label="Invert left X">Invert</label>
+                </div>
+                <div class="axis-row">
+                    <label>Y<select class="axis-picker" aria-label="Left stick Y axis"></select></label>
+                    <label><input type="checkbox" class="invert" aria-label="Invert left Y">Invert</label>
+                </div>
+                <label class="zone">Dead zone <output></output>
+                    <input class="dead-zone" type="range" min="0" max="40" aria-label="Left dead zone">
+                </label>
+            </div>
+            <div class="stick-field" role="group" aria-label="Right stick">
+                <div class="stick-readout">
+                    <i aria-hidden="true"></i>
+                    <div><strong>Right stick</strong><span class="axis-value">128 / 128</span></div>
+                </div>
+                <div class="axis-row">
+                    <label>X<select class="axis-picker" aria-label="Right stick X axis"></select></label>
+                    <label><input type="checkbox" class="invert" aria-label="Invert right X">Invert</label>
+                </div>
+                <div class="axis-row">
+                    <label>Y<select class="axis-picker" aria-label="Right stick Y axis"></select></label>
+                    <label><input type="checkbox" class="invert" aria-label="Invert right Y">Invert</label>
+                </div>
+                <label class="zone">Dead zone <output></output>
+                    <input class="dead-zone" type="range" min="0" max="40" aria-label="Right dead zone">
+                </label>
+            </div>
+            <p id="stick-status" role="status"></p>
+            <div class="pad-footer">
+                <button id="center-sticks">Center sticks</button>
+                <button id="try-rumble">Test vibration</button>
+            </div>
+        </div>
+        <p id="pad-help" role="status"></p>
+        <div id="bindings" role="group" aria-label="Button assignments"></div>
+        <div id="pad-actions">
+            <div class="pad-footer">
+                <button id="pad-test">Test buttons</button>
+                <button id="pad-defaults">Restore defaults</button>
+            </div>
+            <div class="pad-footer">
+                <button id="pad-cancel">Cancel</button>
+                <button class="primary" id="pad-apply">Apply</button>
+            </div>
+        </div>
+        <div id="button-test" hidden>
+            <div id="test-results" aria-label="Button test results"></div>
+            <div class="pad-footer">
+                <button id="test-cancel">Cancel</button>
+                <button id="test-back">Back</button>
+                <button id="test-skip">Skip</button>
+                <button class="primary" id="test-apply" hidden>Use mapping</button>
+            </div>
+        </div>
+    </dialog>
+</body>
+</html>

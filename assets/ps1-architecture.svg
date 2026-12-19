@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1248 1118" width="1248" height="1118" role="img" aria-labelledby="title desc">
+  <title id="title">Inside ts-PS1 · system architecture</title>
+  <desc id="desc">The PlayStation CPU and geometry coprocessor share a bus with RAM, the disc drive, video decoder, GPU and sound unit. SIO0 connects controllers and two memory cards. The browser presents the game, handles vibration and stores cards and save states separately.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".3">
+      <stop stop-color="#10233f"/><stop offset="1" stop-color="#235b93"/>
+    </linearGradient>
+    <linearGradient id="case" x2=".6" y2="1">
+      <stop stop-color="#eff3f9"/><stop offset="1" stop-color="#8799b0"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2="0" y2="1">
+      <stop stop-color="#444986"/><stop offset=".63" stop-color="#ff8b74"/><stop offset="1" stop-color="#ffc68a"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10Z" fill="#145c9d"/>
+    </marker>
+    <style>
+      text {font-family:'DejaVu Sans',sans-serif;fill:#242448}
+      .label {font-size:16px;font-weight:bold;letter-spacing:2px;fill:#213956}
+      .heading {font-size:25px;font-weight:bold}
+      .body {font-size:19px;fill:#41435e}
+      .code {font-family:'DejaVu Sans Mono',monospace;font-size:16px;fill:#145c9d}
+      .wire {stroke:#145c9d;stroke-width:3.5;marker-end:url(#arrow)}
+      .both {marker-start:url(#arrow)}
+      .icon {stroke:#145c9d;stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round}
+      .host {font-size:23px;font-weight:bold;fill:#165957}
+      .light {fill:#fff}
+    </style>
+  </defs>
+  <rect width="1248" height="1118" rx="26" fill="#f2f3fa"/>
+  <path d="M0 26Q0 0 26 0H1222Q1248 0 1248 26V181H0Z" fill="url(#night)"/>
+  <path fill="#437cc3" opacity=".45" d="M822 181 935 0h35L857 181zm58 0L993 0h100L980 181zm241 0L1234 0l14 15v22l-90 144z"/>
+  <g transform="translate(49 29) skewX(-25)">
+    <path d="M0 0h9v15H0z" fill="#75e5ca"/><path d="M14 0h9v15h-9z" fill="#ffce76"/><path d="M28 0h9v15h-9z" fill="#ff9bb1"/>
+  </g>
+  <text x="101" y="43" class="label" style="fill:#daefff">SCPH-5501  /  SYSTEM ARCHITECTURE</text>
+  <text x="44" y="110" class="light" font-size="58" font-weight="bold" letter-spacing="-2">Inside ts-PS1</text>
+  <text x="49" y="150" font-size="21" style="fill:#e4f2ff">NTSC-U/C   ·   PU-18   ·   33.8688 MHz CPU   ·   44.1 kHz stereo</text>
+  <g transform="translate(1016 10) scale(.92) rotate(7 64 87)">
+    <rect y="4" width="128" height="173" rx="12" fill="#142038"/>
+    <rect width="128" height="173" rx="12" fill="url(#case)" stroke="#f0f7ff" stroke-width="1.5"/>
+    <circle cx="10" cy="5" r="2" fill="#22e790" stroke="#214254"/>
+    <path stroke="#5a687d" stroke-width="2.5" stroke-dasharray="2 3" d="M23 5H107"/>
+    <rect x="5" y="10" width="118" height="90" rx="4" fill="#172338"/>
+    <rect x="10" y="14" width="108" height="81" fill="url(#sunset)"/>
+    <circle cx="42" cy="37" r="9" fill="#fff3bb"/>
+    <path fill="#483566" d="M10 37h7v-8h5v13h9v5h21v-6h12v-6h5v-8h6v10h9v6h12v-9h13v7h9v21H10Z"/>
+    <path fill="#171c40" d="M10 54h108v41H10z"/>
+    <path fill="#594779" d="M56 54h16l46 23v18H10V77Z"/>
+    <path stroke="#fff6be" d="M23 94 60 54m8 0 37 40"/>
+    <path fill="#f34441" stroke="#171c40" stroke-width="2" d="M48 67h32v12H48ZM51 67l6-7h14l6 7Z"/>
+    <path stroke="#ffffb0" stroke-width="3" d="M51 71h6m14 0h6"/>
+    <path stroke="#3b4859" stroke-width="8" stroke-linecap="round" d="M10 109h11m9 0h11m46 0h11m9 0h11"/>
+    <path stroke="#ecf2f9" stroke-width="5" stroke-linecap="round" d="M10 108h11m9 0h11m46 0h11m9 0h11"/>
+    <circle cx="103" cy="131" r="17" fill="#6a7a90"/>
+    <g fill="#263344">
+      <path d="M19 117h10v9h9v10h-9v9H19v-9h-9v-10h9z"/>
+      <circle cx="103" cy="122" r="5" stroke="#75e5ca"/><circle cx="103" cy="140" r="5" stroke="#8ebaff"/>
+      <circle cx="94" cy="131" r="5" stroke="#ff9bb1"/><circle cx="112" cy="131" r="5" stroke="#ff7963"/>
+    </g>
+    <g stroke="#263344" stroke-width="3" fill="#51566a">
+      <circle cx="41" cy="155" r="10"/><circle cx="87" cy="155" r="10"/>
+    </g>
+    <rect x="57" y="150" width="14" height="6" rx="2" fill="#eceef7" stroke="#3f4660"/>
+    <rect x="61" y="158" width="6" height="2" rx="1" fill="#ed2943"/>
+    <path stroke="#263344" stroke-width="5" stroke-linecap="round" d="M52 134l7-4m10 4 7-4"/>
+  </g>
+  <text x="48" y="222" class="label">HARDWARE TARGET</text>
+  <path d="M335 216H860" stroke="#cfd1e3" stroke-width="2"/>
+  <text x="1200" y="222" class="code" text-anchor="end">v1.0.0 · Original PlayStation</text>
+  <g transform="translate(48 244)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M1 14a13 13 0 1 0 26 0 13 13 0 1 0-26 0 M11 14a3 3 0 1 0 6 0 3 3 0 1 0-6 0 M9 5l2 4m6 10 2 4"/>
+    <text x="66" y="46" class="heading">CD-ROM</text>
+    <text x="23" y="82" class="body">Data, audio tracks and XA</text>
+    <text x="23" y="108" class="body">Sector FIFO · DMA 3 · IRQ 2</text>
+    <text x="23" y="139" class="code">src/disc.ts · src/cdrom.ts</text>
+    <path class="wire both" d="M182 165v34"/>
+  </g>
+  <g transform="translate(442 244)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M4 4h20v20H4z M10 10h8v8h-8z M0 9h4m-4 5h4m-4 5h4M24 9h4m-4 5h4m-4 5h4M9 0v4m5-4v4m5-4v4M9 24v4m5-4v4m5-4v4"/>
+    <text x="66" y="46" class="heading">CPU and GTE</text>
+    <text x="23" y="82" class="body">R3000A family · COP0</text>
+    <text x="23" y="108" class="body">Fixed-point geometry on COP2</text>
+    <text x="23" y="139" class="code">src/cpu.ts · src/gte.ts</text>
+    <path class="wire both" d="M182 165v34"/>
+  </g>
+  <g transform="translate(836 244)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M1 3h26v22H1z M6 3v22m16-22v22M1 10h5m-5 8h5m16-8h5m-5 8h5M12 10l6 4-6 4z"/>
+    <text x="66" y="46" class="heading">Video decoder</text>
+    <text x="23" y="82" class="body">MDEC decodes macroblocks</text>
+    <text x="23" y="108" class="body">Inverse DCT and YUV to RGB</text>
+    <text x="23" y="139" class="code">src/mdec.ts · DMA 0 and 1</text>
+    <path class="wire both" d="M182 165v34"/>
+  </g>
+  <g transform="translate(48 590)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M1 3h26v20H1z M7 27h14 M6 18l5-6 4 4 3-3 4 5M19 8h1"/>
+    <text x="66" y="46" class="heading">GPU and scanout</text>
+    <text x="23" y="82" class="body">1 MiB VRAM · 1024 × 512</text>
+    <text x="23" y="108" class="body">GP0 · GP1 · DMA 2</text>
+    <text x="23" y="139" class="code">src/gpu.ts · src/scanout.ts</text>
+    <path class="wire both" d="M182 -39v34"/>
+  </g>
+  <g transform="translate(442 590)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M10 1h8v9h9v8h-9v9h-8v-9H1v-8h9z"/>
+    <text x="66" y="46" class="heading">Pads and cards</text>
+    <text x="23" y="82" class="body">Two ports on SIO0</text>
+    <text x="23" y="108" class="body">Digital pads and DualShock</text>
+    <text x="23" y="139" class="code">src/sio.ts · src/card.ts</text>
+    <path class="wire both" d="M182 -39v34"/>
+  </g>
+  <g transform="translate(836 590)">
+    <rect width="364" height="160" rx="16" fill="white" stroke="#d7d8e8" stroke-width="2"/>
+    <path class="icon" transform="translate(23 22)" d="M2 10v8m5-13v18m5-21v24m5-19v14m5-11v8m5-12v16"/>
+    <text x="66" y="46" class="heading">Sound unit</text>
+    <text x="23" y="82" class="body">24 voices · 512 KiB sound RAM</text>
+    <text x="23" y="108" class="body">ADPCM, capture and reverb</text>
+    <text x="23" y="139" class="code">src/spu.ts · DMA 4 · IRQ 9</text>
+    <path class="wire both" d="M182 -39v34"/>
+  </g>
+  <rect x="48" y="448" width="1152" height="98" rx="16" fill="#213956"/>
+  <path d="M624 468v58" stroke="#8881c2" stroke-width="2"/>
+  <text x="76" y="489" class="heading light">System bus and DMA</text>
+  <text x="76" y="522" class="body" style="fill:#e4f2ff">2 MiB RAM · 1 KiB scratchpad · 512 KiB boot ROM</text>
+  <text x="654" y="489" class="heading light">Bus grants, timers and IRQs</text>
+  <text x="654" y="522" class="code" style="fill:#e4f2ff">src/machine.ts · src/dma.ts · src/timers.ts</text>
+  <path d="M0 792H1248V1092Q1248 1118 1222 1118H26Q0 1118 0 1092Z" fill="#e0f1ee"/>
+  <path d="M0 792H1248" stroke="#85bbb6" stroke-width="2" stroke-dasharray="8 7"/>
+  <rect x="300" y="776" width="254" height="32" rx="16" fill="#185350"/>
+  <text x="427" y="798" class="label light" text-anchor="middle">BROWSER PLAYER</text>
+  <g transform="translate(48 832)">
+    <path class="wire" d="M182 -76v70"/>
+    <rect width="364" height="104" rx="16" fill="#fff" stroke="#b9dcd8" stroke-width="2"/>
+    <text x="182" y="42" class="host" text-anchor="middle">Video</text>
+    <text x="182" y="75" class="body" text-anchor="middle">Canvas 2D presentation</text>
+  </g>
+  <g transform="translate(442 832)">
+    <path class="wire" d="M182 -6v-70"/>
+    <rect width="364" height="104" rx="16" fill="#fff" stroke="#b9dcd8" stroke-width="2"/>
+    <text x="182" y="42" class="host" text-anchor="middle">Controls</text>
+    <text x="182" y="75" class="body" text-anchor="middle">Controls and vibration</text>
+  </g>
+  <g transform="translate(836 832)">
+    <path class="wire" d="M182 -76v70"/>
+    <rect width="364" height="104" rx="16" fill="#fff" stroke="#b9dcd8" stroke-width="2"/>
+    <text x="182" y="42" class="host" text-anchor="middle">Web Audio</text>
+    <text x="182" y="75" class="body" text-anchor="middle">44.1 kHz stereo queue</text>
+  </g>
+  <rect x="48" y="961" width="1152" height="109" rx="16" fill="#185350"/>
+  <text x="76" y="1007" class="heading light">Browser storage</text>
+  <text x="76" y="1040" class="code" style="fill:#bdebe2;font-size:15px">src/storage.ts · src/state.ts</text>
+  <path d="M362 982v68" stroke="#71afab" stroke-width="2"/>
+  <text x="396" y="1006" font-size="20" class="light">Keep two 128 KiB cards separate from the nine state slots per game.</text>
+  <text x="396" y="1039" class="body" style="fill:#bdebe2">Import and export whole cards. Keep one quick state in memory.</text>
+</svg>

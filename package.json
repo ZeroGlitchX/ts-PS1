@@ -1,0 +1,16 @@
+{
+  "name": "ts-ps1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original PlayStation emulator in strict TypeScript with offline single-page playback",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit --strict --target ES2022 --module NodeNext --lib ES2022 src/controller.ts src/gamepads.ts src/disc.ts src/machine.ts src/state.ts",
+    "build:preview": "tsc && esbuild dist/main.js --bundle --loader:.webp=dataurl --target=es2022 --format=iife --outfile=dist/app.js",
+    "build": "npm run build:preview && node scripts/build-app.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
