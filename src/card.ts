@@ -65,7 +65,7 @@ export function checkCard(bytes: Uint8Array) {
 // serial state (including an unfinished frame) travels in a snapshot.
 export class MemoryCard {
     #image: Uint8Array = blankCard();
-    #changed?: () => void;
+    #changed?: (offset: number) => void;
     private flag = 8;
     private position = 0;
     private command = 0;
@@ -79,7 +79,7 @@ export class MemoryCard {
     get more() { return this.position > 0; }
     get delay() { return this.command === 0x52 && this.position === 7 ? 31000 : 0; }
 
-    mount(image: Uint8Array, changed?: () => void) {
+    mount(image: Uint8Array, changed?: (offset: number) => void) {
         if (image.length !== cardSize) throw new Error("Wrong card size.");
         this.deselect();
         this.#image = image;
@@ -141,7 +141,7 @@ export class MemoryCard {
         this.flag = 0;
         if (this.staging.some((v, n) => this.#image[at + n] !== v)) {
             this.#image.set(this.staging, at);
-            this.#changed?.();
+            this.#changed?.(at);
         }
         return this.end(0x47);
     }

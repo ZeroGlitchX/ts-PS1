@@ -115,16 +115,24 @@ export class ProgressStore {
     }
 
     attach(machine: Machine) {
-        machine.sio.cards.forEach((card, i) => card.mount(this.images[i], () => {
-            // A game can change a chain one frame at a time. Keep the last
-            // consistent directory durable until all its links agree again.
-            try { checkCard(this.images[i]); }
-            catch { return; }
-            const copy = this.images[i].slice();
-            this.pending[i] = this.pending[i].then(() => this.commit(i, copy, false)).catch(error => {
-                this.warn(`Port ${i + 1} could not save. ${error.message} Export before leaving.`);
-            });
-        }));
+        machine.sio.cards.forEach((card, i) => card.mount(this.images[i], () => this.changed(i)));
+    }
+
+    // Mirror only the frame committed by the worker. Both playback paths
+    // share the same directory checks and durable revision transaction.
+    writeFrame(i: number, offset: number, bytes: Uint8Array) {
+        this.images[i].set(bytes, offset);
+        this.changed(i);
+    }
+
+    private changed(i: number) {
+        // Keep the last consistent directory until all its links agree.
+        try { checkCard(this.images[i]); }
+        catch { return; }
+        const copy = this.images[i].slice();
+        this.pending[i] = this.pending[i].then(() => this.commit(i, copy, false)).catch(error => {
+            this.warn(`Port ${i + 1} could not save. ${error.message} Export before leaving.`);
+        });
     }
 
     private async commit(i: number, image: Uint8Array, replace: boolean) {

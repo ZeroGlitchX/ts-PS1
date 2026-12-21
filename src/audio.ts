@@ -4,18 +4,38 @@ import { sampleClocks, sampleRate } from "./spu.js";
 
 const blockSize = 1024;
 
-// Keep at most six 44.1 kHz buffers scheduled. Web Audio resamples each
-// buffer for the speakers. It never supplies a tick to the machine.
+// Keep one sample rate across consecutive SPU blocks. The browser can
+// convert the mixed stream to the device rate after the blocks meet.
+function speakerContext() {
+    try {
+        return new AudioContext({ sampleRate });
+    } catch (error) {
+        if (!(error instanceof TypeError || (error instanceof DOMException && error.name === "NotSupportedError"))) {
+            throw error;
+        }
+        return new AudioContext();
+    }
+}
+
+// The six-buffer queue never supplies a tick to the machine.
 export class SpeakerQueue {
     private readonly playing = new Map<AudioBufferSourceNode, { clock: number, start: number, count: number }>();
     private deadline = 0;
     private nextClock?: number;
+    private waiting?: () => void;
 
     constructor(private readonly context: AudioContext, private readonly target: AudioNode,
         private readonly refill: () => void) {}
 
     get full() { return this.playing.size >= 6; }
     get empty() { return !this.playing.size; }
+
+    // The player has one outstanding slice at most. Wait for a real
+    // buffer completion instead of polling a full queue on a timer.
+    whenSpace(resume: () => void) {
+        if (this.full) this.waiting = resume;
+        else resume();
+    }
 
     submit(clock: number, frames: Int16Array) {
         if (this.full) return false;
@@ -41,7 +61,10 @@ export class SpeakerQueue {
         source.onended = () => {
             if (!this.playing.delete(source)) return;
             source.disconnect();
+            const resume = this.waiting;
+            this.waiting = undefined;
             this.refill();
+            resume?.();
         };
         source.start(start);
         this.playing.set(source, { clock, start, count });
@@ -53,6 +76,7 @@ export class SpeakerQueue {
     // Return the first unplayed guest timestamp so a paused fixture can
     // resume without replaying completed blocks or waiting on stale nodes.
     clear() {
+        this.waiting = undefined;
         let resume = this.nextClock;
         const now = this.context.currentTime;
         for (const [source, { start, count, clock }] of this.playing) {
@@ -148,7 +172,7 @@ export function setupAudio(report: (message: string) => void) {
     };
 
     async function unlock() {
-        context ??= new AudioContext();
+        context ??= speakerContext();
         await context.resume();
         if (!gain) {
             gain = context.createGain();
@@ -187,13 +211,28 @@ export function setupAudio(report: (message: string) => void) {
         const current = player;
         suspend();
         return () => {
-            if (current === player && paused && !document.hidden) pause.click();
+            if (current === player && paused && !document.hidden && !document.querySelector("dialog[open]")) {
+                pause.click();
+            }
+        };
+    }
+    // Keep Resume unavailable while a machine or storage operation is
+    // pending. An old operation must never unlock a replacement session.
+    function holdPause(autoResume: boolean) {
+        const current = player;
+        const resume = autoResume ? pauseForPicker() : undefined;
+        suspend();
+        pause.disabled = true;
+        return () => {
+            if (!current || current !== player) return;
+            pause.disabled = false;
+            resume?.();
         };
     }
     window.addEventListener("pagehide", suspend);
     document.addEventListener("visibilitychange", () => { if (document.hidden) suspend(); });
     return {
-        stop, unlock, pauseForPicker,
+        stop, unlock, pauseForPicker, holdPause,
         play(onPause: (paused: boolean) => void) {
             stop();
             player = onPause;

@@ -1,6 +1,6 @@
 # ts-PS1 · PlayStation
 
-**[Download ts-PS1.html](https://github.com/ZeroGlitchX/ts-PS1/releases/latest/download/ts-PS1.html)** · [v1.0.0 release](https://github.com/ZeroGlitchX/ts-PS1/releases/tag/v1.0.0)
+**[Download ts-PS1.html](https://github.com/ZeroGlitchX/ts-PS1/releases/latest/download/ts-PS1.html)** · [v1.1.0 release](https://github.com/ZeroGlitchX/ts-PS1/releases/tag/v1.1.0)
 
 Run original PlayStation games offline in a single HTML file. ts-PS1 emulates the North American SCPH-5501 in strict TypeScript with a software renderer, two controller ports, memory cards and save states.
 
@@ -27,6 +27,14 @@ Keep raw images for preservation. A conventional 2,048-byte ISO can hold the fil
 The last two options skip firmware initialization. A program that needs the BIOS kernel can stop at its first system call. Turn off **Run continuously** for a short startup check. The browser allows 1,700,000 clocks for direct entry and 33,868,800 for reset. A completed check only means the CPU reached the clock limit.
 
 **Pause** releases the speakers and motors. **Resume** continues play. Opening a settings dialog or leaving the page pauses the game. **Stop** returns to standby with the disc still mounted. **Eject** opens the lid and keeps the console running.
+
+### Try worker playback
+
+Open **Boot**, leave **Run continuously** on and check **Worker playback (experimental)**. It starts off by default. The browser remembers your choice. Start the game and look for **Worker playback** in the status line.
+
+The [worker](docs/TECHNICAL.md#worker-playback) runs the PlayStation and draws the picture while the page handles controls, storage and speakers. If worker startup fails, the page starts the game and shows **Main playback (fallback)**. A stopped worker cannot return unsaved progress. Keep a recent save in demanding games.
+
+Both paths request 44.1 kHz audio. The browser default is used if the requested rate is unavailable. The [original single-threaded release](https://github.com/ZeroGlitchX/ts-PS1/releases/tag/v1.0.0) remains available for study.
 
 ### Remember a BIOS
 

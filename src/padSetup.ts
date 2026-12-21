@@ -2,7 +2,7 @@ import { element, load, save } from "./dom.js";
 import { centered, type PadMode, type Sample } from "./controller.js";
 import { setupStickEditor } from "./stickSetup.js";
 import { Feedback } from "./feedback.js";
-import type { Pad } from "./pad.js";
+import type { Feedback as PadFeedback } from "./machineRunner.js";
 import { assignPorts, bind, ButtonTest, controls, digitalControls, labels, preset, profileId, readInputs, restore, samplePad, switchInputs,
     type Control, type Profile } from "./gamepads.js";
 
@@ -172,6 +172,10 @@ export function setupGamepads(output: (one: Sample, two: Sample) => void) {
     const connected = new Map<number, string>();
     const feedback = [new Feedback(), new Feedback()];
     const assigned: (Gamepad | undefined)[] = [];
+    // A slice can outlive a mode change or a controller being reassigned.
+    // Its reply belongs only to the ports that supplied those samples.
+    const changedPort = [false, false];
+    function beginSlice() { changedPort.fill(false); }
     function silence() { for (const motor of feedback) motor.stop(); }
     function update() {
         cancelAnimationFrame(frame);
@@ -211,7 +215,10 @@ export function setupGamepads(output: (one: Sample, two: Sample) => void) {
             const mode = config.modes[i];
             const device = devices.find(d => d.id === ports[i]);
             const pad = paused ? undefined : device?.pad;
-            if (assigned[i]?.index !== pad?.index || assigned[i]?.id !== pad?.id) feedback[i].stop();
+            if (assigned[i]?.index !== pad?.index || assigned[i]?.id !== pad?.id) {
+                changedPort[i] = true;
+                feedback[i].stop();
+            }
             assigned[i] = pad;
             if (device) {
                 const sample = samplePad(mode, device.profile, device.pad, device.inputs);
@@ -315,6 +322,7 @@ export function setupGamepads(output: (one: Sample, two: Sample) => void) {
     };
     element("pad-cancel").onclick = () => dialog.close();
     element("pad-apply").onclick = () => {
+        changedPort.fill(true);
         current = draft;
         priorPorts = ports;
         save("gamepads", JSON.stringify(current));
@@ -340,12 +348,14 @@ export function setupGamepads(output: (one: Sample, two: Sample) => void) {
     update();
     function toggle() {
         if (dialog.open || current.modes[0] === "digital") return;
+        changedPort[0] = true;
         current.modes[0] = current.modes[0] === "analog" ? "dualshock" : "analog";
         update();
     }
-    function sync(pads: readonly Pad[], rumble: boolean, restoring = false) {
+    function sync(pads: readonly PadFeedback[], rumble: boolean, restoring = false) {
         let changed = false;
         for (const [i, pad] of pads.entries()) {
+            if (!restoring && changedPort[i]) continue;
             const follow = restoring || (current.modes[i] !== "digital" && pad.type === "dualshock");
             if (follow && current.modes[i] !== pad.mode) {
                 current.modes[i] = pad.mode;
@@ -355,5 +365,5 @@ export function setupGamepads(output: (one: Sample, two: Sample) => void) {
         }
         if (changed) update();
     }
-    return { toggle, sync, silence };
+    return { toggle, beginSlice, sync, silence };
 }

@@ -1,7 +1,10 @@
-import { directEntry, discEntry, firmwareReset, runBoot } from "./boot.js";
+import { runBoot } from "./boot.js";
 import { setupBios } from "./bios.js";
 import { romSize } from "./bus.js";
-import { element } from "./dom.js";
+import { element, load, save } from "./dom.js";
+import { fieldRenderer } from "./fieldRenderer.js";
+import { workerPlayback } from "./displayClient.js";
+import { MachineRunner, startProgram, type Program, type Runner } from "./machineRunner.js";
 import type { Machine } from "./machine.js";
 import type { DiscImage } from "./disc.js";
 import { play, setupMeter, type AudioControls, type Inputs } from "./player.js";
@@ -27,15 +30,23 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
     }
     const direct = element<HTMLButtonElement>("boot-direct");
     const continuous = element<HTMLInputElement>("continuous"), vibrate = element<HTMLInputElement>("vibrate");
-    vibrate.disabled = !continuous.checked;
-    continuous.onchange = () => { vibrate.disabled = !continuous.checked; };
+    const useWorker = element<HTMLInputElement>("worker-display");
+    useWorker.checked = load("worker-display") === "true";
+    useWorker.onchange = () => save("worker-display", String(useWorker.checked));
+    function settings() {
+        vibrate.disabled = useWorker.disabled = !continuous.checked;
+    }
+    continuous.onchange = settings;
+    settings();
     const status = element("advisory"), overlay = element("open-screen");
     const context = canvas.getContext("2d")!;
     const description = canvas.ariaLabel;
-    let disc: DiscImage | undefined, active: Machine | undefined;
+    let disc: DiscImage | undefined, active: Runner | undefined;
     let generation = 0;
     let stopPlayer: (() => void) | undefined;
-    let image: ImageData | undefined;
+    const draw = fieldRenderer(context);
+    let starting: ReturnType<typeof workerPlayback> | undefined;
+    let playbackPath = "", playbackStatus = "";
     const progress = setupProgress();
     const meter = setupMeter();
 
@@ -47,42 +58,27 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
         if (art.naturalWidth) context.drawImage(art, 0, 0);
     }
 
-    function present(machine: Machine) {
+    function showCheck(machine: Machine) {
         const scan = machine.gpu.scan, field = scan.last;
         // Scanout has already blanked disabled lines. The live display
         // register may have changed again since this field completed.
-        if (!stopPlayer && (!field || scan.disabled || !field.width || !field.height)) {
+        if (!field || scan.disabled || !field.width || !field.height) {
             standby();
             return;
         }
         overlay.hidden = true;
-        canvas.ariaLabel = stopPlayer ? "PlayStation display" : "Last PlayStation startup frame";
-        if (!field || !field.width || !field.height) {
-            context.fillStyle = "#000";
-            context.fillRect(0, 0, canvas.width, canvas.height);
-            return;
-        }
-        const height = field.weave ? field.height * 2 : field.height;
-        if (!image || image.width !== field.width || image.height !== height ||
-            canvas.width !== field.width || canvas.height !== height) {
-            canvas.width = field.width;
-            canvas.height = height;
-            image = context.createImageData(field.width, height);
-        }
-        // Weave adjacent fields at their native row positions. Duplicate
-        // the first field's rows until its complementary field arrives.
-        const other = scan.opposite?.pixels ?? field.pixels;
-        for (let y = 0, j = 0; y < height; y++) {
-            const pixels = field.weave && (y & 1) !== field.parity ? other : field.pixels;
-            let i = (field.weave ? y >>> 1 : y) * field.width * 3;
-            for (let x = 0; x < field.width; x++, i += 3, j += 4) {
-                image.data[j] = pixels[i];
-                image.data[j + 1] = pixels[i + 1];
-                image.data[j + 2] = pixels[i + 2];
-                image.data[j + 3] = 255;
-            }
-        }
-        context.putImageData(image, 0, 0);
+        canvas.ariaLabel = "Last PlayStation startup frame";
+        draw(field, scan.opposite?.pixels);
+    }
+
+    function playbackMessage(text: string) {
+        playbackStatus = text;
+        status.textContent = text + playbackPath;
+    }
+
+    function fallback() {
+        playbackPath = " · Main playback (fallback)";
+        playbackMessage(playbackStatus);
     }
 
     async function boot(kind: "firmware" | "disc" | "exe", source?: File | number) {
@@ -93,11 +89,11 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
         dialog.close();
         button.disabled = true;
         try {
-            let machine: Machine;
+            let program: Program;
             let profile: string = kind;
             if (kind === "disc") {
                 if (!selected) throw new Error("Choose a disc first.");
-                machine = (await discEntry(selected)).machine;
+                program = { kind };
             } else {
                 let bytes: Uint8Array;
                 if (typeof source === "number") bytes = await progress.store.bios(source);
@@ -109,72 +105,92 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
                     bytes = new Uint8Array(await source.arrayBuffer());
                 }
                 profile += "/" + crc32(bytes);
-                machine = kind === "firmware" ? firmwareReset(bytes, selected) : directEntry(bytes, selected);
+                program = { kind, bytes };
             }
             await unlocked;
             if (playing) await progress.ready;
             if (stale()) return;
-            active = machine;
+            const path = kind === "firmware" ? "firmware" : "direct";
+            const label = kind === "firmware" ? "BIOS reset" : "Direct entry";
+            function end(reason: string) {
+                if (!active) return;
+                finish();
+                standby();
+                status.textContent = label + " · " + reason;
+            }
+            let runner: Runner | undefined;
+            if (playing && useWorker.checked) {
+                status.hidden = false;
+                status.textContent = "Checking worker playback…";
+                starting = workerPlayback(canvas, draw, progress.store, program, selected, fallback, end);
+                runner = await starting.start();
+                if (stale()) return;
+                starting = undefined;
+                playbackPath = runner ? " · Worker playback" : " · Main playback (fallback)";
+            }
+            if (playing && !runner) {
+                const game = await startProgram(program, selected);
+                if (stale()) return;
+                progress.store.attach(game);
+                const local = new MachineRunner(game, path, draw);
+                local.present();
+                runner = local;
+            }
             audio.stop();
             report();
-            const firmware = kind === "firmware";
-            const label = firmware ? "BIOS reset" : "Direct entry";
             status.hidden = false;
-            if (playing) {
-                progress.store.attach(machine);
+            if (runner) {
+                active = runner;
+                overlay.hidden = true;
+                canvas.ariaLabel = "PlayStation display";
                 showStop(true);
-                const start = (game: Machine) => {
-                    active = game;
-                    const player = play(game, firmware ? "firmware" : "direct", input, audio, vibrate.checked, meter,
-                        () => present(game), text => { status.textContent = text; }, reason => {
-                            finish();
-                            status.textContent = label + " · " + reason;
-                        });
-                    stopPlayer = player.stop;
-                    present(game);
-                    progress.setSession({
-                        machine: game, disc, boot: profile, freeze: player.freeze, stop: stopGame,
-                        restore(next) {
-                            generation++;
-                            player.stop();
-                            game.cd.mount(undefined, game.tick);
-                            input.sync(next.sio.pads, false, true);
-                            start(next);
-                            audio.suspend();
-                        }
-                    });
-                };
-                start(machine);
+                const player = play(runner, input, audio, vibrate.checked, meter, playbackMessage, end);
+                stopPlayer = player.stop;
+                progress.setSession({
+                    disc, boot: profile, freeze: player.freeze, stop: stopGame,
+                    mount: image => runner.mount(image),
+                    save: key => runner.save(key),
+                    async restore(key, state) {
+                        await player.restore(key, state);
+                        if (active === runner) generation++;
+                    }
+                });
                 return;
             }
+            const machine = await startProgram(program, selected);
+            if (stale()) return;
             status.textContent = label + " in progress…";
-            const result = await runBoot(machine, firmware ? "firmware" : "direct",
-                firmware ? 33868800 : 1700000, { cancelled: stale,
+            const result = await runBoot(machine, path,
+                kind === "firmware" ? 33868800 : 1700000, { cancelled: stale,
                     yieldHost: () => new Promise(done => setTimeout(done, 0)) });
             if (stale()) return;
-            present(machine);
+            showCheck(machine);
             status.textContent = label + " · " + (result.reason ?? ("Check complete · PC " + result.pc +
                 " · " + result.fields + " fields")) + (result.post === undefined ? "" : " · POST " + result.post);
         } catch (error) {
             if (!stale()) {
-                if (active) status.textContent = "Startup stopped.";
+                if (active || starting || playbackPath) {
+                    finish();
+                    standby();
+                    status.textContent = "Startup stopped.";
+                }
                 report(error instanceof Error ? error.message : "Could not start this program.");
             }
         } finally {
-            if (!stale()) {
-                if (!stopPlayer) active = undefined;
-                button.disabled = false;
-            }
+            if (!stale()) button.disabled = false;
         }
     }
 
     function finish() {
         if (stopPlayer) generation++;
         progress.setSession();
-        stopPlayer?.();
+        starting?.close();
+        starting = undefined;
+        if (stopPlayer) stopPlayer();
+        else active?.close();
         stopPlayer = undefined;
+        playbackStatus = playbackPath = "";
         showStop(false);
-        if (active) active.cd.mount(undefined, active.tick);
         active = undefined;
     }
     function stopGame() {
@@ -197,12 +213,12 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
         if (file) void boot("exe", file);
     };
 
-    function changeDisc(image?: DiscImage) {
+    async function changeDisc(image?: DiscImage) {
         const playing = !!stopPlayer;
         if (playing && active) {
-            progress.changeDisc(image);
-            active.cd.mount(image, active.tick);
-            input.silence();
+            const session = active;
+            await progress.changeDisc(image);
+            if (active !== session) return;
         } else {
             generation++;
             finish();
@@ -216,6 +232,6 @@ export function setupBoot(canvas: HTMLCanvasElement, art: HTMLImageElement, audi
         element("boot-disc-name").textContent = image ? image.info.volume || image.info.name : "Load a disc first.";
         return playing;
     }
-    changeDisc();
+    void changeDisc();
     return { changeDisc, get generation() { return generation; } };
 }

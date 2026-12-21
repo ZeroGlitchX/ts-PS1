@@ -2,6 +2,15 @@ import { createHash } from "node:crypto";
 import { copyFile, link, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { build, transform } from "esbuild";
 
+// Bundle the worker separately, then embed its source so file:// needs no fetch.
+const bundle = { bundle: true, format: "iife", target: "es2022" };
+const worker = await build({ ...bundle, entryPoints: ["dist/displayWorker.js"], minify: true, write: false });
+await build({
+    ...bundle, entryPoints: ["dist/main.js"], loader: { ".webp": "dataurl" }, outfile: "dist/app.js",
+    define: { DISPLAY_WORKER_SOURCE: JSON.stringify(worker.outputFiles[0].text) }
+});
+if (process.argv.includes("--preview")) process.exit(0);
+
 const [template, manifest, license, uiLicense, script, css] = await Promise.all([
     readFile("index.html", "utf8"),
     readFile("package.json", "utf8"),

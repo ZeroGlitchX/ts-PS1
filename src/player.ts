@@ -1,8 +1,8 @@
 import type { setupAudio } from "./audio.js";
-import { runBoot, type BootPath } from "./boot.js";
+import { pairs, type Runner } from "./machineRunner.js";
 import { element, load, save } from "./dom.js";
 import type { setupInput } from "./input.js";
-import type { Machine } from "./machine.js";
+import type { Snapshot } from "./state.js";
 import { sampleClocks, sampleRate } from "./spu.js";
 
 export type AudioControls = ReturnType<typeof setupAudio>;
@@ -56,72 +56,73 @@ export function setupMeter() {
 
 // Bound each trip through the event loop to 1/60 second of guest time.
 // A host file read can suspend a slice, but never authorizes a second one.
-export function play(machine: Machine, path: BootPath, input: Inputs, audio: AudioControls, rumble: boolean,
-    meter: ReturnType<typeof setupMeter>, present: () => void,
-    report: (message: string) => void, end: (reason: string) => void) {
-    const pairs = sampleRate / 60;
-    const pcm = new Int16Array(pairs * 2);
-    let count = 0, firstClock = 0, lastField = 0;
+export function play(runner: Runner, input: Inputs, audio: AudioControls, rumble: boolean,
+    meter: ReturnType<typeof setupMeter>, report: (message: string) => void, end: (reason: string) => void) {
+    let pcm = new Int16Array(pairs * 2);
+    let fields = 0;
     let deadline = performance.now(), timer = 0;
     let paused = false, closed = false, running = false;
+    let posted = false, pauseCount = 0;
     let settled: (() => void) | undefined;
-    const pads = machine.sio.pads;
     const channel = new MessageChannel();
     function schedule() {
-        if (closed || paused) return;
+        if (closed || paused || running || posted || timer) return;
         const delay = deadline - performance.now();
-        if (delay > 1) timer = window.setTimeout(step, delay);
-        else channel.port2.postMessage(0);
+        if (delay > 1) {
+            timer = window.setTimeout(() => { timer = 0; void step(); }, delay);
+        } else {
+            posted = true;
+            channel.port2.postMessage(0);
+        }
     }
     function status() {
-        report((paused ? "Paused" : "Playing") + " · " + machine.gpu.scan.fields + " fields" +
+        report((paused ? "Paused" : "Playing") + " · " + fields + " fields" +
             (queue ? "" : " · Audio unavailable"));
     }
     const queue = audio.play(value => {
         paused = value;
         meter.reset();
         if (paused) {
+            pauseCount++;
             window.clearTimeout(timer);
+            timer = 0;
             input.silence();
         } else {
             deadline = performance.now();
             if (!running) schedule();
         }
-        status();
+        if (paused && running) report("Pausing…");
+        else status();
     });
-    machine.spu.output = (clock, l, r) => {
-        if (!count) firstClock = clock;
-        pcm[count++] = l;
-        pcm[count++] = r;
-    };
 
     async function step() {
         if (closed || paused || running) return;
         if (queue?.full) {
-            timer = window.setTimeout(step, 4);
+            queue.whenSpace(schedule);
             return;
         }
         running = true;
-        count = 0;
+        const started = pauseCount;
         try {
-            input.sample(pads);
-            const result = await runBoot(machine, path, pairs * sampleClocks, { batchPolls: true });
+            // One audio buffer travels out and back. Completing this request
+            // also acknowledges the boundary for any pending pause or save.
+            const result = await runner.step(input.sample(), pcm);
             if (closed) return;
             if (result.reason) return end(result.reason);
-            if (paused) return;
-            if (count) queue?.submit(firstClock, pcm.subarray(0, count));
-            input.sync(pads, rumble);
-            const presented = result.fields !== lastField;
-            if (presented) {
-                present();
-                lastField = result.fields;
-                if (lastField === 1 || lastField % 30 === 0) status();
-            }
+            pcm = result.pcm.length === pairs * 2 ? result.pcm : new Int16Array(pairs * 2);
+            fields = result.fields;
+            // Even a quick pause/resume invalidates sound and vibration
+            // from the old slice. Keep the completed picture and clock.
+            const interrupted = paused || started !== pauseCount;
+            input.sync(result.pads, rumble && !interrupted);
+            if (interrupted) return status();
+            if (result.pcm.length) queue?.submit(result.clock, result.pcm);
+            if (result.presented && (fields === 1 || fields % 30 === 0)) status();
             // Let a cheap slice recover one late submission. Discard any
             // larger backlog and always return to the browser between slices.
             const interval = 1000 / 60;
             const now = performance.now();
-            meter.update(now, machine.tick, presented);
+            meter.update(now, result.tick, result.presented);
             deadline = Math.max(now - interval, deadline + interval);
         } catch (error) {
             if (!closed) end(error instanceof Error ? error.message : "Playback stopped.");
@@ -137,13 +138,25 @@ export function play(machine: Machine, path: BootPath, input: Inputs, audio: Aud
     const dialogs = document.querySelectorAll("dialog");
     for (const dialog of dialogs) dialog.addEventListener("beforetoggle", suspend);
     window.addEventListener("blur", suspend);
-    channel.port1.onmessage = step;
+    channel.port1.onmessage = () => { posted = false; void step(); };
     status();
     schedule();
-    async function freeze() {
-        suspend();
+    async function freeze(autoResume: boolean) {
+        const release = audio.holdPause(autoResume);
         if (running) await new Promise<void>(resolve => { settled = resolve; });
-        if (!paused || closed) throw new Error("Playback changed. Please retry.");
+        if (closed || !paused) {
+            release();
+            throw new Error("Playback changed. Please retry.");
+        }
+        return release;
+    }
+    async function restore(profile: string, state: Snapshot) {
+        if (!paused || closed || running) throw new Error("Pause before loading.");
+        const position = await runner.restore(profile, state);
+        if (closed) return;
+        fields = position.fields;
+        input.sync(position.pads, false, true);
+        status();
     }
     function stop() {
         closed = true;
@@ -153,9 +166,9 @@ export function play(machine: Machine, path: BootPath, input: Inputs, audio: Aud
         window.clearTimeout(timer);
         window.removeEventListener("blur", suspend);
         for (const dialog of dialogs) dialog.removeEventListener("beforetoggle", suspend);
-        machine.spu.output = undefined;
+        runner.close();
         input.silence();
         audio.stop();
     }
-    return { stop, freeze };
+    return { stop, freeze, restore };
 }

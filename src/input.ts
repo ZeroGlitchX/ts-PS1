@@ -2,7 +2,6 @@ import { bits, centered, type Axes, type Control, type Sample } from "./controll
 import { element } from "./dom.js";
 import { setupGamepads } from "./padSetup.js";
 import { stickByte } from "./sticks.js";
-import type { Pad } from "./pad.js";
 
 const keys: Record<string, Control> = {
     ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down",
@@ -207,15 +206,9 @@ export function setupInput(output: (port: 1 | 2, sample: Sample) => void) {
         update(event.code, 0);
     });
     return {
-        sample(pads: readonly Pad[]) {
-            for (const [i, device] of pads.entries()) {
-                const sample = last[i];
-                if (!sample) continue;
-                const kind = sample.mode === "digital" ? "digital" : "dualshock";
-                if (device.type !== kind) device.connect(kind);
-                if (sample.mode !== device.mode) device.toggle();
-                device.sample(sample.mask, sample.axes);
-            }
+        sample() {
+            gamepads.beginSlice();
+            return last.slice();
         },
         sync: gamepads.sync,
         silence: gamepads.silence

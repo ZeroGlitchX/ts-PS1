@@ -1,16 +1,16 @@
 import { cardSize, checkCard } from "./card.js";
 import type { DiscImage } from "./disc.js";
 import { element } from "./dom.js";
-import type { Machine } from "./machine.js";
-import { discIdentity, loadState, saveState, type Snapshot } from "./state.js";
+import { discIdentity, type Snapshot } from "./state.js";
 import { ProgressStore } from "./storage.js";
 
 interface Session {
-    machine: Machine;
     disc?: DiscImage;
     boot: string;
-    freeze(): Promise<void>;
-    restore(machine: Machine): void;
+    freeze(autoResume: boolean): Promise<() => void>;
+    mount(disc?: DiscImage): void | Promise<void>;
+    save(profile: string): Promise<Snapshot>;
+    restore(profile: string, data: Snapshot): Promise<void>;
     stop(): void;
 }
 
@@ -45,6 +45,7 @@ export function setupProgress() {
     function update() {
         port.disabled = importer.disabled = exporter.disabled = busy || !available;
         save.disabled = load.disabled = slot.disabled = busy || !active;
+        button("load-disc").disabled = button("eject").disabled = busy && !!active;
     }
     const ready = store.init().then(() => {
         if (store.persistent) {
@@ -59,19 +60,39 @@ export function setupProgress() {
         report();
         update();
     }
-    function changeDisc(disc?: DiscImage) {
-        if (busy) throw new Error("Wait for the card or save operation to finish before changing discs.");
-        if (!active) return;
-        setSession({ ...active, disc });
-    }
-    async function work(action: () => Promise<void>) {
-        if (busy) return;
+    // Hold one pause across the whole operation, including IndexedDB and
+    // disc identification. Stop still works and invalidates this session.
+    async function exclusive(action: () => Promise<void>, autoResume = false) {
+        if (busy) throw new Error("Wait for the current disc or save operation to finish.");
+        const session = active;
         busy = true;
         report();
         update();
-        try { await action(); }
-        catch (e) { report(e instanceof Error ? e.message : "Could not update progress."); }
-        finally { busy = false; update(); }
+        let release: (() => void) | undefined;
+        try {
+            if (session) release = await session.freeze(autoResume);
+            if (session === active) await action();
+        } finally {
+            busy = false;
+            update();
+            release?.();
+        }
+    }
+    async function changeDisc(disc?: DiscImage) {
+        const session = active;
+        if (!session) return;
+        await exclusive(async () => {
+            await session.mount(disc);
+            // A rejected mount leaves the previous slot identity intact.
+            if (session === active) setSession({ ...session, disc });
+        }, true);
+    }
+    async function work(action: () => Promise<void>) {
+        const session = active;
+        try { await exclusive(action); }
+        catch (e) {
+            if (active === session) report(e instanceof Error ? e.message : "Could not update progress.");
+        }
     }
 
     exporter.onclick = () => download(store.export(port.selectedIndex), port.selectedIndex);
@@ -81,11 +102,10 @@ export function setupProgress() {
         picker.value = "";
         if (!file) return;
         void work(async () => {
+            const session = active;
             if (file.size !== cardSize) throw new Error("Choose a raw 131,072-byte .mcr card.");
             const data = new Uint8Array(await file.arrayBuffer());
             const used = checkCard(data);
-            const session = active;
-            await session?.freeze();
             const backup = await store.backup(i);
             if (session !== active) return;
             button("backup-card").onclick = () => download(store.export(i), i, "-backup");
@@ -100,7 +120,6 @@ export function setupProgress() {
                 dialog.showModal();
             });
             if (dialog.returnValue !== "replace" || session !== active) return;
-            await session?.freeze();
             await store.replace(i, data);
             if (active === session) session?.stop();
             report(`Port ${i + 1} imported · ${15 - used} free blocks`);
@@ -110,8 +129,7 @@ export function setupProgress() {
     async function state(write: boolean) {
         const session = active, n = slot.selectedIndex;
         if (!session) return;
-        const { boot, disc, machine } = session;
-        await session.freeze();
+        const { boot, disc } = session;
         if (disc && !discs.has(disc)) {
             report("Checking disc for save slots…");
             discs.set(disc, await discIdentity(disc, () => active !== session));
@@ -120,8 +138,8 @@ export function setupProgress() {
         const profile = boot + "/" + (disc ? discs.get(disc) : "empty");
         const label = n ? "Slot " + n : "Quick";
         if (write) {
-            await session.freeze();
-            const data = saveState(machine, profile);
+            const data = await session.save(profile);
+            if (active !== session) return;
             if (n) await store.slot(profile, n, data);
             else quick = data;
             if (active !== session) return;
@@ -130,8 +148,8 @@ export function setupProgress() {
             const data = n ? await store.slot(profile, n) : quick;
             if (active !== session) return;
             if (!data) throw new Error(label + " is empty.");
-            await session.freeze();
-            session.restore(loadState(machine, profile, data));
+            await session.restore(profile, data);
+            if (active !== session) return;
             report(label + " loaded.");
         }
     }

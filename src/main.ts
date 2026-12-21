@@ -2,7 +2,7 @@ import { setupAudio } from "./audio.js";
 import { setupBoot } from "./bootPanel.js";
 import { element, load, save } from "./dom.js";
 import { pollReply } from "./controller.js";
-import { openDisc } from "./disc.js";
+import { openFiles } from "./browserDisc.js";
 import { droppedFiles } from "./discDrop.js";
 import { setupInput } from "./input.js";
 import standby from "../assets/standby.webp";
@@ -69,14 +69,10 @@ async function preview(source: File[] | DataTransfer) {
     try {
         const files = Array.isArray(source) ? source : await droppedFiles(source);
         if (stale()) return;
-        const image = await openDisc(files.map(file => ({
-            name: file.name, size: file.size,
-            async read(offset, length) {
-                return new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
-            }
-        })));
+        const image = await openFiles(files);
         if (stale()) return;
-        const playing = boot.changeDisc(image);
+        const playing = await boot.changeDisc(image);
+        if (playing === undefined) return;
         const disc = image.info;
         title.textContent = disc.volume || disc.name;
         title.title = disc.name;
@@ -104,11 +100,17 @@ picker.onchange = () => {
     else done?.();
     picker.value = "";
 };
-eject.onclick = () => {
-    request++;
-    let playing: boolean;
-    try { playing = boot.changeDisc(); }
-    catch (cause) { report(cause instanceof Error ? cause.message : "Could not eject the disc."); return; }
+eject.onclick = async () => {
+    const id = ++request, generation = boot.generation;
+    let playing: boolean | undefined;
+    try { playing = await boot.changeDisc(); }
+    catch (cause) {
+        if (id === request && generation === boot.generation) {
+            report(cause instanceof Error ? cause.message : "Could not eject the disc.");
+        }
+        return;
+    }
+    if (playing === undefined) return;
     title.textContent = empty.title;
     title.title = "";
     metadata.textContent = empty.metadata;
